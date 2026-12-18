@@ -404,7 +404,7 @@ function treeHTML() {
 }
 function renderRail() {
   $('#rail').innerHTML = `
-    <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><b>cuadra</b></div>
+    <div class="brand"><span class="mark"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1d4ed8"/><circle cx="256" cy="256" r="158" fill="none" stroke="#fff" stroke-width="20"/><path d="M256 98v316M98 256h316" stroke="#fff" stroke-width="20"/><circle cx="340" cy="172" r="44" fill="#ff7a59"/></svg></span><b>cuadra</b></div>
     <div class="seg" role="group" aria-label="Sección">
       <button data-act="section" data-v="notas" aria-pressed="${U.section === 'notas'}">${ic('book')}Notas</button>
       <button data-act="section" data-v="tareas" aria-pressed="${U.section === 'tareas'}">${ic('check')}Tareas</button>
@@ -582,7 +582,7 @@ function noteItem(n) {
 /* ---------- Detalle ---------- */
 function emptyDetail(msg, sub) {
   return `<div class="dtop"><button class="iconbtn back" data-act="back" aria-label="Volver">${ic('back')}</button></div>
-  <div class="dempty"><div><div class="mark"><i></i><i></i><i></i><i></i></div><b>${msg}</b>${sub}</div></div>`;
+  <div class="dempty"><div><div class="mark"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1d4ed8"/><circle cx="256" cy="256" r="158" fill="none" stroke="#fff" stroke-width="20"/><path d="M256 98v316M98 256h316" stroke="#fff" stroke-width="20"/><circle cx="340" cy="172" r="44" fill="#ff7a59"/></svg></div><b>${msg}</b>${sub}</div></div>`;
 }
 function renderDetail() {
   const el = $('#detail');
