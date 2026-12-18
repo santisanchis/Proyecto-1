@@ -71,46 +71,42 @@ const REP_LABEL = { dia: 'Cada día', semana: 'Cada semana', mes: 'Cada mes' };
 /* ---------- Datos de ejemplo ---------- */
 function seed() {
   const t = today(), d = n => iso(addDays(t, n)), now = Date.now();
+  const cl = (txt, on) => `<div class="cl"><input type="checkbox" contenteditable="false"${on ? ' checked' : ''}><span>${txt}</span></div>`;
+  const task = (o) => Object.assign({ notes: '', time: null, rep: null, prio: 4, labels: [], done: false, subs: [], q: null, att: [], created: now }, o);
   return {
     v: 1,
     settings: { method: 'cuadrantes' },
-    folders: [{ id: 'f1', name: 'Facultad', open: true }, { id: 'f2', name: 'Personal', open: true }],
+    folders: [{ id: 'f1', name: 'Mis cosas', open: true }, { id: 'f2', name: 'Trabajo', open: true }],
     notebooks: [
-      { id: 'n1', folder: 'f1', name: 'Emprendimientos de contenido' },
-      { id: 'n2', folder: 'f1', name: 'Apuntes de clase' },
-      { id: 'n3', folder: 'f2', name: 'Ideas de la app' },
-      { id: 'n4', folder: 'f2', name: 'Casa' }
+      { id: 'n1', folder: 'f1', name: 'Ideas locas' },
+      { id: 'n2', folder: 'f1', name: 'Listas' },
+      { id: 'n3', folder: 'f2', name: 'Reuniones' }
     ],
     notes: [
-      { id: 'a1', nb: 'n1', title: 'Factibilidad: qué hay que definir', tags: ['parcial', 'unidad 4'], updated: now - 3600e3,
-        html: '<div>La factibilidad pasa el proyecto por el filtro de la ejecución.</div><h3>Cuatro componentes</h3><ul><li>Recursos clave: físicos, financieros, intelectuales y humanos</li><li>Actividades clave, ordenadas en secuencia</li><li>Socios clave</li><li>Marco regulatorio</li></ul><div>Si el proyecto es factible, sigue el plan de operaciones.</div>' },
-      { id: 'a2', nb: 'n1', title: 'Escalabilidad: ideas para la entrega', tags: ['entrega'], updated: now - 26 * 3600e3,
-        html: '<div>Escalar es crecer sin que los costos crezcan en la misma proporción.</div><div class="cl"><input type="checkbox" contenteditable="false" checked><span>Vertical: más servidores para más usuarios</span></div><div class="cl"><input type="checkbox" contenteditable="false"><span>Horizontal: otros países y segmentos</span></div><div class="cl"><input type="checkbox" contenteditable="false"><span>Ingresos recurrentes (suscripción)</span></div>' },
-      { id: 'a3', nb: 'n3', title: 'La app: notas + tareas en una sola', tags: ['producto'], updated: now - 5 * 3600e3,
-        html: '<div>Una sola app con dos secciones: <b>Notas</b> (cuadernos, carpetas, etiquetas) y <b>Tareas</b> (listas, Mi día, cuadrantes).</div><h3>Para probar</h3><div class="cl"><input type="checkbox" contenteditable="false"><span>Escribir una tarea con fecha en lenguaje natural</span></div><div class="cl"><input type="checkbox" contenteditable="false"><span>Arrastrar una tarea a otro cuadrante</span></div><div class="cl"><input type="checkbox" contenteditable="false"><span>Agregar una imagen o un video a una tarea</span></div>' },
-      { id: 'a4', nb: 'n3', title: 'Qué copiar de Todoist', tags: ['producto'], updated: now - 50 * 3600e3,
-        html: '<ul><li>Captura rápida en lenguaje natural</li><li>Prioridades, etiquetas y filtros</li><li>Vistas lista, tablero y calendario</li><li>Plantillas y progreso</li></ul>' },
-      { id: 'a5', nb: 'n4', title: 'Lista del súper', tags: [], updated: now - 72 * 3600e3,
-        html: '<div class="cl"><input type="checkbox" contenteditable="false"><span>Yerba</span></div><div class="cl"><input type="checkbox" contenteditable="false" checked><span>Café</span></div><div class="cl"><input type="checkbox" contenteditable="false"><span>Limones</span></div>' }
+      { id: 'a1', nb: 'n1', title: 'Bienvenido/a: probá esto', tags: ['ejemplo'], updated: now - 600e3,
+        html: '<div>Esto es una nota de ejemplo. Podés editarla, borrarla o crear las tuyas.</div><h3>Para probar</h3>' + cl('Escribir una tarea con fecha, por ejemplo: "pagar la luz mañana p1"') + cl('Arrastrar una tarea a otro cuadrante') + cl('Pasar de Notas a Tareas desde el menú') + cl('Cambiar entre modo claro y oscuro en Ajustes') },
+      { id: 'a2', nb: 'n1', title: 'Deportes que debería inventar', tags: ['ejemplo'], updated: now - 5 * 3600e3,
+        html: '<ul><li>Ajedrez con pelota</li><li>Carrera de sillas giratorias</li><li>Esconder el control remoto (profesional)</li></ul>' },
+      { id: 'a3', nb: 'n2', title: 'Lista del súper (muy seria)', tags: [], updated: now - 26 * 3600e3,
+        html: cl('Yerba') + cl('Queso rallado', true) + cl('Algo que no sea queso') },
+      { id: 'a4', nb: 'n3', title: 'La reunión que pudo ser un mail', tags: ['ejemplo'], updated: now - 50 * 3600e3,
+        html: '<div>Resumen de lo hablado:</div><ul><li>Nos saludamos</li><li>Se habló del clima</li><li>Quedamos en vernos otra vez</li></ul>' }
     ],
     lists: [
       { id: 'in', name: 'Entrada', c: 'var(--ink3)' },
-      { id: 'l1', name: 'Facultad', c: 'var(--cobalt)' },
-      { id: 'l2', name: 'Trabajo', c: 'var(--q3)' },
-      { id: 'l3', name: 'Personal', c: 'var(--q2)' }
+      { id: 'l1', name: 'Misiones épicas', c: 'var(--cobalt)' },
+      { id: 'l2', name: 'Casa', c: 'var(--q2)' }
     ],
     tasks: [
-      { id: 't1', title: 'Entregar el informe de la primera entrega', notes: 'Falta revisar la carátula y sumar las fuentes.', list: 'l1', due: d(2), time: null, rep: null, prio: 1, labels: ['entrega'], done: false, subs: [{ id: 's1', t: 'Lean Canvas', done: true }, { id: 's2', t: 'Análisis de mercado', done: false }, { id: 's3', t: 'Pitch de 10 minutos', done: false }], q: null, att: [], created: now },
-      { id: 't2', title: 'Reunión con el equipo del proyecto', notes: '', list: 'l1', due: d(1), time: '18:00', rep: null, prio: 2, labels: [], done: false, subs: [], q: null, att: [], created: now },
-      { id: 't3', title: 'Estudiar para el parcial de escalabilidad', notes: '', list: 'l1', due: d(6), time: null, rep: null, prio: 2, labels: ['parcial'], done: false, subs: [], q: null, att: [], created: now },
-      { id: 't4', title: 'Armar la presentación para el mentor', notes: '', list: 'l1', due: d(4), time: null, rep: null, prio: 1, labels: ['entrega'], done: false, subs: [], q: null, att: [], created: now },
-      { id: 't5', title: 'Pagar la tarjeta', notes: '', list: 'l3', due: d(0), time: null, rep: 'mes', prio: 3, labels: [], done: false, subs: [], q: null, att: [], created: now },
-      { id: 't6', title: 'Responder los mails de la cursada', notes: '', list: 'l2', due: d(1), time: null, rep: null, prio: 3, labels: [], done: false, subs: [], q: null, att: [], created: now },
-      { id: 't7', title: 'Renovar el seguro del auto', notes: '', list: 'l3', due: d(-1), time: null, rep: null, prio: 3, labels: [], done: false, subs: [], q: null, att: [], created: now },
-      { id: 't8', title: 'Regar las plantas', notes: '', list: 'l3', due: d(0), time: null, rep: 'semana', prio: 4, labels: [], done: false, subs: [], q: null, att: [], created: now },
-      { id: 't9', title: 'Ordenar las fotos del celular', notes: '', list: 'l3', due: null, time: null, rep: null, prio: 4, labels: [], done: false, subs: [], q: null, att: [], created: now },
-      { id: 't10', title: 'Ver series hasta tarde', notes: 'Ejemplo de algo para dejar de lado.', list: 'l3', due: null, time: null, rep: null, prio: 4, labels: [], done: false, subs: [], q: 4, att: [], created: now },
-      { id: 't11', title: 'Elegir el nombre de la app', notes: '', list: 'l1', due: d(-3), time: null, rep: null, prio: 2, labels: [], done: true, doneAt: now - 86400e3, subs: [], q: null, att: [], created: now }
+      task({ id: 't1', title: 'Salvar al mundo (antes del almuerzo)', notes: 'Tarea de ejemplo: urgente e importante.', list: 'l1', due: d(0), prio: 1, labels: ['ejemplo'], subs: [{ id: 's1', t: 'Ponerme la capa', done: true }, { id: 's2', t: 'Encontrar el mundo', done: false }] }),
+      task({ id: 't2', title: 'Aprender a hacer la tostada perfecta', list: 'l1', due: d(6), prio: 2 }),
+      task({ id: 't3', title: 'Responder el mail número 4.000', list: 'l1', due: d(1), prio: 3 }),
+      task({ id: 't4', title: 'Mirar videos de gatitos', notes: 'Ejemplo de algo para dejar de lado.', list: 'in', prio: 4, q: 4 }),
+      task({ id: 't5', title: 'Regar la planta (no tiene la culpa)', list: 'l2', due: d(0), rep: 'semana', prio: 4 }),
+      task({ id: 't6', title: 'Pagar el gimnasio al que no voy', list: 'l2', due: d(2), rep: 'mes', prio: 3 }),
+      task({ id: 't7', title: 'Ordenar el cajón de los cables', list: 'l2', prio: 4 }),
+      task({ id: 't8', title: 'Borrar estos ejemplos cuando quieras', list: 'in', due: d(-1), prio: 2 }),
+      task({ id: 't9', title: 'Abrir la app por primera vez', list: 'in', due: d(0), prio: 4, done: true, doneAt: now - 60e3 })
     ]
   };
 }
