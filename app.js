@@ -76,37 +76,33 @@ function seed() {
   return {
     v: 1,
     settings: { method: 'cuadrantes' },
-    folders: [{ id: 'f1', name: 'Mis cosas', open: true }, { id: 'f2', name: 'Trabajo', open: true }],
+    folders: [{ id: 'f1', name: 'Empezar acá', open: true }],
     notebooks: [
-      { id: 'n1', folder: 'f1', name: 'Ideas locas' },
-      { id: 'n2', folder: 'f1', name: 'Listas' },
-      { id: 'n3', folder: 'f2', name: 'Reuniones' }
+      { id: 'n1', folder: 'f1', name: 'Primeros pasos' },
+      { id: 'n2', folder: 'f1', name: 'Ayuda' }
     ],
     notes: [
-      { id: 'a1', nb: 'n1', title: 'Bienvenido/a: probá esto', tags: ['ejemplo'], updated: now - 600e3,
-        html: '<div>Esto es una nota de ejemplo. Podés editarla, borrarla o crear las tuyas.</div><h3>Para probar</h3>' + cl('Escribir una tarea con fecha, por ejemplo: "pagar la luz mañana p1"') + cl('Arrastrar una tarea a otro cuadrante') + cl('Pasar de Notas a Tareas desde el menú') + cl('Cambiar entre modo claro y oscuro en Ajustes') },
-      { id: 'a2', nb: 'n1', title: 'Deportes que debería inventar', tags: ['ejemplo'], updated: now - 5 * 3600e3,
-        html: '<ul><li>Ajedrez con pelota</li><li>Carrera de sillas giratorias</li><li>Esconder el control remoto (profesional)</li></ul>' },
-      { id: 'a3', nb: 'n2', title: 'Lista del súper (muy seria)', tags: [], updated: now - 26 * 3600e3,
-        html: cl('Yerba') + cl('Queso rallado', true) + cl('Algo que no sea queso') },
-      { id: 'a4', nb: 'n3', title: 'La reunión que pudo ser un mail', tags: ['ejemplo'], updated: now - 50 * 3600e3,
-        html: '<div>Resumen de lo hablado:</div><ul><li>Nos saludamos</li><li>Se habló del clima</li><li>Quedamos en vernos otra vez</li></ul>' }
+      { id: 'a1', nb: 'n1', title: 'Acá podés escribir tus notas', tags: ['ayuda'], updated: now - 60e3,
+        html: '<div>Tocá el título o este texto y empezá a escribir. Se guarda solo.</div><h3>Formato</h3><ul><li>Negrita, cursiva y subtítulos desde la barra de formato</li><li>Listas con viñetas</li><li>Listas de tareas, con casillas para tildar</li></ul>' + cl('Probá tildar esta casilla') + cl('Y esta otra') + '<div>También podés insertar imágenes con el botón de imagen.</div>' },
+      { id: 'a2', nb: 'n1', title: 'Carpetas, cuadernos y etiquetas', tags: ['ayuda'], updated: now - 120e3,
+        html: '<ul><li>Las carpetas agrupan cuadernos, y los cuadernos agrupan notas.</li><li>Con "Organizar" movés y ordenás tus carpetas y cuadernos.</li><li>Las etiquetas (como "ayuda") te dejan encontrar notas de distintos cuadernos.</li><li>El buscador encuentra palabras del título y del texto de todas tus notas.</li></ul>' },
+      { id: 'a3', nb: 'n2', title: 'Notas y tareas, en una sola app', tags: ['ayuda'], updated: now - 180e3,
+        html: '<div>Esta app tiene dos secciones: <b>Notas</b> y <b>Tareas</b>. Cambiás de una a otra desde el menú.</div><div>En Tareas elegís cómo organizarte: <b>Lista</b>, <b>Cuadrantes</b>, <b>Tablero</b> o <b>Calendario</b>. Probá las cuatro.</div>' },
+      { id: 'a4', nb: 'n2', title: 'Tus datos y el modo oscuro', tags: ['ayuda'], updated: now - 240e3,
+        html: '<ul><li>En Ajustes elegís modo claro, oscuro o automático.</li><li>Tus datos se guardan solo en este dispositivo. En Ajustes, dentro de Datos, podés descargar una copia y restaurarla en otro.</li><li>Cuando quieras empezar de cero, borrá estas notas y tareas de ejemplo.</li></ul>' }
     ],
     lists: [
       { id: 'in', name: 'Entrada', c: 'var(--ink3)' },
-      { id: 'l1', name: 'Misiones épicas', c: 'var(--cobalt)' },
-      { id: 'l2', name: 'Casa', c: 'var(--q2)' }
+      { id: 'l1', name: 'Mi primera lista', c: 'var(--cobalt)' }
     ],
     tasks: [
-      task({ id: 't1', title: 'Salvar al mundo (antes del almuerzo)', notes: 'Tarea de ejemplo: urgente e importante.', list: 'l1', due: d(0), prio: 1, labels: ['ejemplo'], subs: [{ id: 's1', t: 'Ponerme la capa', done: true }, { id: 's2', t: 'Encontrar el mundo', done: false }] }),
-      task({ id: 't2', title: 'Aprender a hacer la tostada perfecta', list: 'l1', due: d(6), prio: 2 }),
-      task({ id: 't3', title: 'Responder el mail número 4.000', list: 'l1', due: d(1), prio: 3 }),
-      task({ id: 't4', title: 'Mirar videos de gatitos', notes: 'Ejemplo de algo para dejar de lado.', list: 'in', prio: 4, q: 4 }),
-      task({ id: 't5', title: 'Regar la planta (no tiene la culpa)', list: 'l2', due: d(0), rep: 'semana', prio: 4 }),
-      task({ id: 't6', title: 'Pagar el gimnasio al que no voy', list: 'l2', due: d(2), rep: 'mes', prio: 3 }),
-      task({ id: 't7', title: 'Ordenar el cajón de los cables', list: 'l2', prio: 4 }),
-      task({ id: 't8', title: 'Borrar estos ejemplos cuando quieras', list: 'in', due: d(-1), prio: 2 }),
-      task({ id: 't9', title: 'Abrir la app por primera vez', list: 'in', due: d(0), prio: 4, done: true, doneAt: now - 60e3 })
+      task({ id: 't1', title: 'Tocá esta tarea para ver su detalle', notes: 'Acá podés escribir notas de la tarea, ponerle fecha y prioridad, agregar subtareas y adjuntar imágenes o videos.', list: 'l1', due: d(0), prio: 1, subs: [{ id: 's1', t: 'Probá tildar esta subtarea', done: false }, { id: 's2', t: 'Agregá otra con el campo de abajo', done: false }] }),
+      task({ id: 't2', title: 'Escribí una tarea nueva en la barra de arriba', notes: 'Entiende lenguaje natural. Probá: "Llamar al contador mañana a las 10h #Entrada p1". Con # elegís la lista, con p1 a p4 la prioridad, y con "todos los lunes" la repetís.', list: 'l1', due: d(5), prio: 2 }),
+      task({ id: 't3', title: 'Arrastrame a otro cuadrante', notes: 'En la vista Cuadrantes podés arrastrar las tareas entre "Hacer ahora", "Planificar", "Delegar" y "Eliminar".', list: 'l1', due: d(1), prio: 3 }),
+      task({ id: 't4', title: 'Cambiá a la vista Tablero o Calendario', notes: 'Los botones están arriba de la lista de tareas. En el Tablero movés las tareas entre Por hacer, En curso y Hecho.', list: 'l1', prio: 4, q: 4 }),
+      task({ id: 't5', title: 'Tildame para completar la tarea', notes: 'Una tarea que se repite vuelve a aparecer sola con la próxima fecha.', list: 'in', due: d(0), rep: 'semana', prio: 4 }),
+      task({ id: 't6', title: 'Borrá estos ejemplos cuando quieras', list: 'in', due: d(-1), prio: 2 }),
+      task({ id: 't7', title: 'Abrir la app por primera vez', list: 'in', due: d(0), prio: 4, done: true, doneAt: now - 60e3 })
     ]
   };
 }
