@@ -1,2 +1,3 @@
-# Proyecto-1
-Curso Fundamento de Datos
+# Cuadra
+
+Prototipo de app de notas y tareas.
