@@ -172,6 +172,7 @@ h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
 .dwrap{flex:1;overflow:auto;padding:18px 26px 80px;max-width:820px;width:100%;margin:0 auto}
 .dtop{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex:none}
 .dtop .back{display:none}
+.dtop .closedt{display:grid}
 .dtop .sp{flex:1}
 .dtop select{border:1px solid var(--line);border-radius:9px;padding:7px 8px;background:var(--panel);max-width:46%}
 .dtitle{width:100%;border:0;outline:none;background:none;font-family:var(--f-display);font-weight:800;font-size:28px;letter-spacing:-.025em;padding:6px 0;line-height:1.15}
@@ -254,6 +255,7 @@ h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
   #app[data-pane="home"] .rail .rail-foot{margin-bottom:76px}
   .scopebtn{display:inline-flex}
   .dtop .back{display:grid}
+  .dtop .closedt{display:none}
   .dwrap{padding:14px 16px 90px}
   .mbody{padding-bottom:110px}
   .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom));gap:6px;z-index:40}

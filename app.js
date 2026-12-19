@@ -593,7 +593,7 @@ function renderDetail() {
     el.innerHTML = `
       <div class="dtop"><button class="iconbtn back" data-act="back" aria-label="Volver a la lista">${ic('back')}</button>
         <select id="n-nb" aria-label="Cuaderno">${S.notebooks.map(b => `<option value="${b.id}" ${b.id === n.nb ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
-        <span class="sp"></span><button class="iconbtn" data-act="delnote" aria-label="Eliminar nota">${ic('trash')}</button></div>
+        <span class="sp"></span><button class="iconbtn" data-act="delnote" aria-label="Eliminar nota">${ic('trash')}</button><button class="iconbtn closedt" data-act="closedetail" aria-label="Cerrar nota" title="Cerrar (Esc)">${ic('x')}</button></div>
       <div class="dwrap">
         <input class="dtitle" id="n-title" value="${esc(n.title)}" placeholder="Título de la nota" aria-label="Título">
         <div class="dmeta" id="n-meta">Editada ${fmtStamp(n.updated).toLowerCase()}</div>
@@ -619,7 +619,7 @@ function renderDetail() {
     <div class="dtop"><button class="iconbtn back" data-act="back" aria-label="Volver a la lista">${ic('back')}</button>
       <button class="tick p${t.prio} ${t.done ? 'done' : ''}" style="margin:0" data-act="toggle" data-id="${t.id}" aria-label="${t.done ? 'Marcar como pendiente' : 'Completar tarea'}">${ic('check')}</button>
       <select id="t-list" aria-label="Lista">${S.lists.map(l => `<option value="${l.id}" ${l.id === t.list ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
-      <span class="sp"></span><button class="iconbtn" data-act="deltask" aria-label="Eliminar tarea">${ic('trash')}</button></div>
+      <span class="sp"></span><button class="iconbtn" data-act="deltask" aria-label="Eliminar tarea">${ic('trash')}</button><button class="iconbtn closedt" data-act="closedetail" aria-label="Cerrar tarea" title="Cerrar (Esc)">${ic('x')}</button></div>
     <div class="dwrap">
       <input class="dtitle" id="t-title" value="${esc(t.title)}" placeholder="Título de la tarea" aria-label="Título">
       <div class="dsec"><h3>Notas</h3><textarea class="tnotes" id="t-notes" placeholder="Anotá detalles, links o ideas de esta tarea" aria-label="Notas de la tarea">${esc(t.notes)}</textarea></div>
@@ -832,6 +832,7 @@ document.addEventListener('click', e => {
     case 'notesort': S.settings.noteSort = v; save(); closeSheet(); render(); break;
     case 'method': S.settings.method = v; save(); closeSheet(); renderMain(); break;
     case 'home': U.pane = 'home'; $('#app').dataset.pane = 'home'; window.scrollTo(0, 0); break;
+    case 'closedetail': U.sel[U.section] = null; U.pane = 'list'; renderBody(); renderDetail(); break;
     case 'back': U.pane = 'list'; $('#app').dataset.pane = 'list'; break;
     case 'theme': S.settings.theme = v; save(); applyTheme(); settingsSheet(); break;
     case 'stpick': setState(U.sel.tareas, v); break;
@@ -899,7 +900,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
-  if (e.key === 'Escape') { closeSheet(); if (U.adding) { U.adding = null; renderRail(); } return; }
+  if (e.key === 'Escape') { if (!$('#overlay .sheet') && !U.adding && U.sel[U.section] && !isMobile()) { U.sel[U.section] = null; U.pane = 'list'; renderBody(); renderDetail(); return; } closeSheet(); if (U.adding) { U.adding = null; renderRail(); } return; }
   if (t.dataset && t.dataset.act === 'calday' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); return; }
   if (t.id === 'quick' && e.key === 'Enter') { e.preventDefault(); if (addTask(t.value)) { t.value = ''; U.quick = ''; updateChips(); } return; }
   if (t.dataset && t.dataset.inline) { if (e.key === 'Enter') { e.preventDefault(); commitInline(t.dataset.inline, t.value); if ($('#overlay .sheet')) { $('#overlay .tree').innerHTML = treeHTML(); } } return; }
