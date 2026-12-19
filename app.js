@@ -428,7 +428,7 @@ function renderMain() {
       <div class="mhead">
         <button class="scopebtn" data-act="home" aria-label="Volver al menú">${ic('back')}<span>Menú</span></button>
         <div class="mtitle"><h1>${esc(title)}</h1><span class="sub" id="count"></span>${gear}</div>
-        ${sc.k !== 'hechas' ? `<div class="seg" role="group" aria-label="Método de organización">
+        ${sc.k !== 'hechas' ? `<div class="seg mseg" role="group" aria-label="Método de organización">
           ${METHODS.map(([k, label, icon]) => `<button data-act="method" data-v="${k}" aria-pressed="${S.settings.method === k}" aria-label="${label}">${ic(icon)}<span class="lb">${label}</span></button>`).join('')}
         </div>` : ''}
       </div>
