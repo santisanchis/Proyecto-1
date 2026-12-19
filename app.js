@@ -23,6 +23,7 @@ const IC = {
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   clip: '<path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 7"/>',
   folder: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
   book: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>',
@@ -85,11 +86,11 @@ function seed() {
       { id: 'a1', nb: 'n1', title: 'Acá podés escribir tus notas', tags: ['ayuda'], updated: now - 60e3,
         html: '<div>Tocá el título o este texto y empezá a escribir. Se guarda solo.</div><h3>Formato</h3><ul><li>Negrita, cursiva y subtítulos desde la barra de formato</li><li>Listas con viñetas</li><li>Listas de tareas, con casillas para tildar</li></ul>' + cl('Probá tildar esta casilla') + cl('Y esta otra') + '<div>También podés insertar imágenes con el botón de imagen.</div>' },
       { id: 'a2', nb: 'n1', title: 'Carpetas, cuadernos y etiquetas', tags: ['ayuda'], updated: now - 120e3,
-        html: '<ul><li>Las carpetas agrupan cuadernos, y los cuadernos agrupan notas.</li><li>Con "Organizar" movés y ordenás tus carpetas y cuadernos.</li><li>Las etiquetas (como "ayuda") te dejan encontrar notas de distintos cuadernos.</li><li>El buscador encuentra palabras del título y del texto de todas tus notas.</li></ul>' },
+        html: '<ul><li>Las carpetas agrupan cuadernos, y los cuadernos agrupan notas.</li><li>Con "Organizar" movés, ordenás, renombrás y borrás tus carpetas y cuadernos.</li><li>Las etiquetas (como "ayuda") te dejan encontrar notas de distintos cuadernos.</li><li>El buscador encuentra palabras del título y del texto de todas tus notas.</li></ul>' },
       { id: 'a3', nb: 'n2', title: 'Notas y tareas, en una sola app', tags: ['ayuda'], updated: now - 180e3,
         html: '<div>Esta app tiene dos secciones: <b>Notas</b> y <b>Tareas</b>. Cambiás de una a otra desde el menú.</div><div>En Tareas elegís cómo organizarte: <b>Lista</b>, <b>Cuadrantes</b>, <b>Tablero</b> o <b>Calendario</b>. Probá las cuatro.</div>' },
       { id: 'a4', nb: 'n2', title: 'Tus datos y el modo oscuro', tags: ['ayuda'], updated: now - 240e3,
-        html: '<ul><li>En Ajustes elegís modo claro, oscuro o automático.</li><li>Tus datos se guardan solo en este dispositivo. En Ajustes, dentro de Datos, podés descargar una copia y restaurarla en otro.</li><li>Cuando quieras empezar de cero, borrá estas notas y tareas de ejemplo.</li></ul>' }
+        html: '<ul><li>En Ajustes elegís modo claro, oscuro o automático.</li><li>Tus datos se guardan solo en este dispositivo. En Ajustes, dentro de Datos, podés descargar una copia y restaurarla en otro.</li><li>Cuando quieras empezar de cero, en Ajustes, dentro de Datos, tocá «Empezar de cero».</li></ul>' }
     ],
     lists: [
       { id: 'in', name: 'Entrada', c: 'var(--ink3)' },
@@ -329,14 +330,58 @@ function ctxFolder() {
   return '';
 }
 const folderOpts = sel => `<option value=""${sel === '' ? ' selected' : ''}>Sin carpeta</option>` + S.folders.map(f => `<option value="${f.id}"${sel === f.id ? ' selected' : ''}>${esc(f.name)}</option>`).join('');
-function refreshTree() { if ($('#overlay .sheet')) $('#overlay .tree').innerHTML = treeHTML(); renderRail(); }
+function refreshTree() { if ($('#overlay .tree')) $('#overlay .tree').innerHTML = treeHTML(); renderRail(); if (U.renaming) focusRename(); }
 function orgBtns(kind, id, first, last) {
   return `<span class="org-mv"><button data-act="mv" data-k="${kind}" data-id="${id}" data-v="-1" aria-label="Subir"${first ? ' disabled' : ''}>${ic('up')}</button><button data-act="mv" data-k="${kind}" data-id="${id}" data-v="1" aria-label="Bajar"${last ? ' disabled' : ''}>${ic('chevron')}</button></span>`;
 }
+const KIND_NAME = { folder: 'carpeta', notebook: 'cuaderno', list: 'lista' };
 function orgRow(kind, it, icon, list, extra = '', sel = '') {
   const i = list.indexOf(it), locked = kind === 'list' && it.id === 'in';
   const prevLocked = kind === 'list' && list[i - 1] && list[i - 1].id === 'in';
-  return `<div class="orow ${extra}">${icon}<span class="on">${esc(it.name)}</span>${sel}${locked ? '' : orgBtns(kind, it.id, i === 0 || prevLocked, i === list.length - 1)}</div>`;
+  const kn = KIND_NAME[kind];
+  if (U.renaming && U.renaming.id === it.id) return `<div class="orow ${extra}">${icon}<input class="orename" data-rename="${kind}" data-id="${it.id}" value="${esc(it.name)}" aria-label="Nuevo nombre de la ${kn}" autocomplete="off"></div>`;
+  const edit = `<span class="org-ed"><button data-act="rename" data-k="${kind}" data-id="${it.id}" aria-label="Renombrar ${kn} ${esc(it.name)}" title="Renombrar">${ic('pencil')}</button>${locked ? '' : `<button class="del" data-act="delgroup" data-k="${kind}" data-id="${it.id}" aria-label="Borrar ${kn} ${esc(it.name)}" title="Borrar">${ic('trash')}</button>`}</span>`;
+  return `<div class="orow ${extra}">${icon}<span class="on">${esc(it.name)}</span>${sel}<span class="org-acts">${edit}${locked ? '' : orgBtns(kind, it.id, i === 0 || prevLocked, i === list.length - 1)}</span></div>`;
+}
+function focusRename() { const i = $('[data-rename]'); if (i) { i.focus(); i.select(); } }
+function commitRename(input, keep) {
+  const r = U.renaming; if (!r || r.id !== input.dataset.id) return;
+  U.renaming = null;
+  const arr = r.k === 'folder' ? S.folders : r.k === 'list' ? S.lists : S.notebooks;
+  const it = arr.find(x => x.id === r.id), name = input.value.trim();
+  if (keep && it && name && name !== it.name) { it.name = name; save(); }
+  refreshTree(); renderMain(); renderDetail();
+}
+/* Borra una carpeta, un cuaderno o una lista, con opción de deshacer. */
+function deleteGroup(kind, id) {
+  const snap = JSON.stringify(S), uSnap = JSON.stringify({ scope: U.scope, sel: U.sel });
+  let msg;
+  if (kind === 'folder') {
+    const f = S.folders.find(x => x.id === id); if (!f) return;
+    const nbs = S.notebooks.filter(n => n.folder === id);
+    nbs.forEach(n => { n.folder = null; });
+    S.folders = S.folders.filter(x => x.id !== id);
+    if (U.scope.notas.k === 'folder' && U.scope.notas.id === id) U.scope.notas = { k: 'all' };
+    msg = `Carpeta «${f.name}» borrada.` + (nbs.length ? ` ${nbs.length === 1 ? 'Su cuaderno quedó' : 'Sus cuadernos quedaron'} sin carpeta.` : '');
+  } else if (kind === 'notebook') {
+    const b = getNb(id); if (!b) return;
+    const gone = S.notes.filter(n => n.nb === id);
+    S.notes = S.notes.filter(n => n.nb !== id);
+    S.notebooks = S.notebooks.filter(x => x.id !== id);
+    if (U.scope.notas.k === 'nb' && U.scope.notas.id === id) U.scope.notas = b.folder ? { k: 'folder', id: b.folder } : { k: 'all' };
+    if (gone.some(n => n.id === U.sel.notas)) { U.sel.notas = null; if (U.section === 'notas') U.pane = 'list'; }
+    msg = `Cuaderno «${b.name}» borrado` + (gone.length ? ` con ${gone.length === 1 ? 'su nota' : `sus ${gone.length} notas`}.` : '.');
+  } else {
+    const l = getList(id); if (!l || id === 'in') return;
+    const gone = S.tasks.filter(t => t.list === id);
+    S.tasks = S.tasks.filter(t => t.list !== id);
+    S.lists = S.lists.filter(x => x.id !== id);
+    if (U.scope.tareas.k === 'lista' && U.scope.tareas.id === id) U.scope.tareas = { k: 'todas' };
+    if (gone.some(t => t.id === U.sel.tareas)) { U.sel.tareas = null; if (U.section === 'tareas') U.pane = 'list'; }
+    msg = `Lista «${l.name}» borrada` + (gone.length ? ` con ${gone.length === 1 ? 'su tarea' : `sus ${gone.length} tareas`}.` : '.');
+  }
+  save(); refreshTree(); renderMain(); renderDetail();
+  toast(msg, 'Deshacer', () => { S = JSON.parse(snap); Object.assign(U, JSON.parse(uSnap)); save(); refreshTree(); renderMain(); renderDetail(); }, 9000);
 }
 function moveItem(kind, id, dir) {
   const arr = kind === 'folder' ? S.folders : kind === 'list' ? S.lists : S.notebooks;
@@ -700,11 +745,13 @@ function renderNoteTags() {
 function render() { renderRail(); renderMain(); renderDetail(); }
 
 /* ---------- Aviso, hojas y ajustes ---------- */
-function toast(msg, label, fn) {
+function toast(msg, label, fn, ms, onExpire) {
   const r = $('#toast-root');
+  if (toast.expire) { const x = toast.expire; toast.expire = null; x(); }
   r.innerHTML = `<div class="toast" role="status"><span>${esc(msg)}</span>${label ? `<button id="toast-act">${esc(label)}</button>` : ''}</div>`;
-  if (label) $('#toast-act').onclick = () => { fn(); r.innerHTML = ''; };
-  clearTimeout(toast.t); toast.t = setTimeout(() => { r.innerHTML = ''; }, 5500);
+  if (label) $('#toast-act').onclick = () => { toast.expire = null; clearTimeout(toast.t); fn(); r.innerHTML = ''; };
+  toast.expire = onExpire || null;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { r.innerHTML = ''; if (toast.expire) { const x = toast.expire; toast.expire = null; x(); } }, ms || 5500);
 }
 function sheet(title, inner) {
   $('#overlay').innerHTML = `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -728,6 +775,12 @@ function settingsSheet() {
       <button class="btn ghost" data-act="export">Descargar copia (.json)</button>
       <button class="btn ghost" data-act="import">Restaurar copia</button>
       <button class="btn ghost" data-act="resetdemo">Restablecer datos de ejemplo</button>
+    </div>
+    <div class="wipe">${U.wipeAsk ? `
+      <p><b>¿Borrar todo y empezar de cero?</b> Se borran todas tus notas, tareas, carpetas, cuadernos y listas de este dispositivo. Si querés guardarlas, descargá antes una copia.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger-fill" data-act="wipe">Sí, borrar todo</button><button class="btn ghost" data-act="wipecancel">Cancelar</button></div>` : `
+      <button class="btn ghost danger" data-act="wipeask">${ic('trash')}Empezar de cero</button>
+      <p class="hint" style="padding:6px 0 0">Borra todo lo de este dispositivo y deja la app vacía.</p>`}
     </div>`;
   if (U.section === 'notas') {
     const o = S.settings.noteSort || 'updated';
@@ -853,6 +906,16 @@ function commitInline(kind, value) {
   }
   renderRail();
 }
+function emptyData() {
+  return { v: 1, settings: S.settings, folders: [], notebooks: [{ id: uid(), folder: null, name: 'Mis notas' }], notes: [], lists: [{ id: 'in', name: 'Entrada', c: 'var(--ink3)' }], tasks: [] };
+}
+function wipeAll() {
+  const snap = JSON.stringify(S), atts = S.tasks.flatMap(t => (t.att || []).map(a => a.id));
+  S = emptyData(); U.wipeAsk = false; U.org = false; U.renaming = null;
+  U.sel = { tareas: null, notas: null }; U.scope = { tareas: { k: 'todas' }, notas: { k: 'all' } }; U.pane = isMobile() ? 'home' : 'list';
+  save(); closeSheet(); render();
+  toast('Listo: la app quedó vacía.', 'Deshacer', () => { S = JSON.parse(snap); save(); render(); }, 10000, () => { atts.forEach(id => DB.del(id)); });
+}
 function go(section, scope) {
   if (section) U.section = section;
   if (scope) U.scope[U.section] = scope;
@@ -876,7 +939,7 @@ document.addEventListener('click', e => {
     case 'scope': go(null, a.dataset.k === 'all' || ['dia', 'prox', 'todas', 'hechas'].includes(a.dataset.k) ? { k: a.dataset.k } : { k: a.dataset.k, id: a.dataset.id }); break;
     case 'folder': { const f = S.folders.find(x => x.id === id); if (f) { f.open = !f.open || U.scope.notas.id !== id; save(); } go(null, { k: 'folder', id }); break; }
     case 'scopesheet': sheet(U.section === 'tareas' ? 'Listas y vistas' : 'Cuadernos y carpetas', `<nav class="tree" style="padding:0">${treeHTML()}</nav>`); focusInline(); break;
-    case 'settings': settingsSheet(); break;
+    case 'settings': U.wipeAsk = false; settingsSheet(); break;
     case 'closesheet': closeSheet(); break;
     case 'latepos': S.settings.lateFirst = !!v; save(); settingsSheet(); renderBody(); break;
     case 'notesort': S.settings.noteSort = v; save(); closeSheet(); render(); break;
@@ -894,7 +957,12 @@ document.addEventListener('click', e => {
     case 'calopen': { U.calSel = a.dataset.d; U.calView = 'dia'; const d = parseISO(U.calSel); U.cal = { y: d.getFullYear(), m: d.getMonth() }; renderBody(); break; }
     case 'caltoday': { const d = today(); U.cal = { y: d.getFullYear(), m: d.getMonth() }; U.calSel = iso(d); renderBody(); break; }
     case 'calday': { U.calSel = a.dataset.d; const d = new Date(U.calSel + 'T00:00:00'); U.cal = { y: d.getFullYear(), m: d.getMonth() }; renderBody(); break; }
-    case 'org': U.org = !U.org; refreshTree(); break;
+    case 'org': U.org = !U.org; U.renaming = null; refreshTree(); break;
+    case 'rename': U.renaming = { k: a.dataset.k, id }; refreshTree(); focusRename(); break;
+    case 'delgroup': deleteGroup(a.dataset.k, id); break;
+    case 'wipeask': U.wipeAsk = true; settingsSheet(); break;
+    case 'wipecancel': U.wipeAsk = false; settingsSheet(); break;
+    case 'wipe': wipeAll(); break;
     case 'mv': moveItem(a.dataset.k, id, +v); break;
     case 'add': U.nbFolder = null; U.adding = v; if ($('#overlay .sheet')) { $('#overlay .tree').innerHTML = treeHTML(); focusInline(); } else renderRail(); break;
     case 'newnote': {
@@ -955,6 +1023,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
+  if (t.dataset && t.dataset.rename) { if (e.key === 'Enter') { e.preventDefault(); commitRename(t, true); } else if (e.key === 'Escape') { e.preventDefault(); commitRename(t, false); } return; }
   if (e.key === 'Escape') { if (!$('#overlay .sheet') && !U.adding && U.sel[U.section] && !isMobile()) { U.sel[U.section] = null; U.pane = 'list'; renderBody(); renderDetail(); return; } closeSheet(); if (U.adding) { U.adding = null; renderRail(); } return; }
   if (t.dataset && t.dataset.act === 'calday' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); return; }
   if (t.id === 'quick' && e.key === 'Enter') { e.preventDefault(); if (addTask(t.value)) { t.value = ''; U.quick = ''; updateChips(); } return; }
@@ -978,6 +1047,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('focusout', e => {
   const t = e.target;
+  if (t.dataset && t.dataset.rename) { setTimeout(() => { if (U.renaming && U.renaming.id === t.dataset.id && document.activeElement !== t) commitRename(t, true); }, 120); return; }
   if (t.dataset && t.dataset.inline && U.adding) { setTimeout(() => { if (U.adding && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.inline-add'))) { commitInline(t.dataset.inline, t.value); if ($('#overlay .sheet')) $('#overlay .tree').innerHTML = treeHTML(); } }, 120); }
 });
 
