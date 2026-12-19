@@ -121,7 +121,7 @@ const U = {
   section: 'tareas',
   scope: { tareas: { k: 'todas' }, notas: { k: 'all' } },
   sel: { tareas: null, notas: null },
-  pane: isMobile() ? 'home' : 'list', search: '', adding: null, range: null, quick: '', cal: { y: new Date().getFullYear(), m: new Date().getMonth() }, calSel: iso(today())
+  pane: isMobile() ? 'home' : 'list', search: '', adding: null, range: null, quick: '', cal: { y: new Date().getFullYear(), m: new Date().getMonth() }, calSel: iso(today()), calView: 'mes'
 };
 const getTask = id => S.tasks.find(t => t.id === id);
 const getNote = id => S.notes.find(n => n.id === id);
@@ -485,7 +485,49 @@ function kanbanHTML(sc, tasks) {
   return `<div class="kanban">${col('todo')}${col('doing')}${col('done')}</div>
     <p class="hint" style="padding:10px 4px">Arrastrá las tareas entre columnas, o cambiá el estado dentro de cada tarea. En «Hecho» se muestran las completadas en los últimos 7 días.</p>`;
 }
+const byTime = (a, b) => (a.time || '99:99').localeCompare(b.time || '99:99') || (a.prio - b.prio);
+function calSwitch() {
+  return `<div class="calseg" role="group" aria-label="Vista del calendario">${[['mes', 'Mes'], ['semana', 'Semana'], ['dia', 'Día']].map(([k, l]) => `<button data-act="calview" data-v="${k}" aria-pressed="${U.calView === k}">${l}</button>`).join('')}</div>`;
+}
+function calNavHTML(title, unit) {
+  return `<div class="calnav"><button class="iconbtn" data-act="calnav" data-v="-1" aria-label="${unit} anterior">${ic('up')}</button><h2>${title}</h2><button class="iconbtn" data-act="calnav" data-v="1" aria-label="${unit} siguiente">${ic('chevron')}</button><button class="btn ghost small" data-act="caltoday">Hoy</button></div>`;
+}
+function calItem(t) {
+  return `<button class="citem p${t.prio}" data-act="open" data-id="${t.id}"><span class="ct">${t.time || 'Todo el día'}</span><span class="cn">${esc(t.title)}</span></button>`;
+}
+function calWeekHTML(tasks) {
+  const sel = parseISO(U.calSel), mon = addDays(sel, -((sel.getDay() + 6) % 7)), sun = addDays(mon, 6), td = iso(today());
+  const by = {}; tasks.forEach(t => { if (t.due) (by[t.due] = by[t.due] || []).push(t); });
+  const title = mon.getMonth() === sun.getMonth() ? `${mon.getDate()} – ${sun.getDate()} ${MESES[sun.getMonth()].slice(0, 3).toLowerCase()} ${sun.getFullYear()}` : `${mon.getDate()} ${MESES[mon.getMonth()].slice(0, 3).toLowerCase()} – ${sun.getDate()} ${MESES[sun.getMonth()].slice(0, 3).toLowerCase()} ${sun.getFullYear()}`;
+  let h = '';
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(mon, i), k = iso(d), ts = (by[k] || []).slice().sort(byTime);
+    h += `<section class="wday ${ts.length ? '' : 'none'} ${k === td ? 'today' : ''} ${k === U.calSel ? 'sel' : ''}">
+      <button class="whead" data-act="calopen" data-d="${k}" aria-label="Ver ${dayLabel(k)} en vista diaria"><b>${DIAS[i]}</b><span class="dn">${d.getDate()}</span><small>${ts.length ? ts.length + (ts.length === 1 ? ' tarea' : ' tareas') : ''}</small></button>
+      <div class="wlist">${ts.map(calItem).join('') || '<span class="wnone">Sin tareas</span>'}</div></section>`;
+  }
+  return { title, html: `<div class="weekv">${h}</div>` };
+}
+function calDayHTML(tasks) {
+  const k = U.calSel, ts = tasks.filter(t => t.due === k).sort(byTime), allday = ts.filter(t => !t.time), timed = ts.filter(t => t.time);
+  const hours = timed.map(t => +t.time.slice(0, 2)), from = Math.min(7, ...hours), to = Math.max(21, ...hours);
+  let rows = '';
+  for (let hr = from; hr <= to; hr++) {
+    const here = timed.filter(t => +t.time.slice(0, 2) === hr);
+    rows += `<div class="hrow"><span class="hl">${pad(hr)}:00</span><div class="hc">${here.map(calItem).join('')}</div></div>`;
+  }
+  return { title: dayLabel(k), html: `<div class="dayv">
+    ${allday.length ? `<div class="allday"><span class="hl">Sin hora</span><div class="hc">${allday.map(calItem).join('')}</div></div>` : ''}
+    ${ts.length ? '' : '<p class="hint" style="padding:2px 4px 10px">Sin tareas este día. Lo que escribas arriba se agenda acá; agregale una hora (por ejemplo «16h») para ubicarla en el horario.</p>'}
+    <div class="hours">${rows}</div></div>` };
+}
 function calHTML(tasks) {
+  const undated = tasks.filter(t => !t.due);
+  const tail = undated.length ? `<div class="group">Sin fecha · ${undated.length}</div>` + undated.map(taskRow).join('') : '';
+  if (U.calView === 'semana' || U.calView === 'dia') {
+    const v = U.calView === 'semana' ? calWeekHTML(tasks) : calDayHTML(tasks);
+    return `<div class="cal">${calSwitch()}${calNavHTML(v.title, U.calView === 'semana' ? 'Semana' : 'Día')}${v.html}</div>${tail}`;
+  }
   const { y, m } = U.cal, off = (new Date(y, m, 1).getDay() + 6) % 7, dim = new Date(y, m + 1, 0).getDate();
   const cells = Math.ceil((off + dim) / 7) * 7, by = {}, td = iso(today());
   tasks.forEach(t => { if (t.due) (by[t.due] = by[t.due] || []).push(t); });
@@ -497,14 +539,14 @@ function calHTML(tasks) {
       <span class="cchips">${ts.slice(0, 3).map(t => `<button class="cchip p${t.prio}" data-act="open" data-id="${t.id}">${esc(t.title)}</button>`).join('')}${ts.length > 3 ? `<span class="cmore">+${ts.length - 3} más</span>` : ''}</span>
       ${ts.length ? `<span class="cdots">${ts.slice(0, 4).map(t => `<i class="p${t.prio}"></i>`).join('')}</span>` : ''}</div>`;
   }
-  const day = by[U.calSel] || [], undated = tasks.filter(t => !t.due);
-  return `<div class="cal">
-    <div class="calnav"><button class="iconbtn" data-act="calnav" data-v="-1" aria-label="Mes anterior">${ic('up')}</button><h2>${MESES[m]} ${y}</h2><button class="iconbtn" data-act="calnav" data-v="1" aria-label="Mes siguiente">${ic('chevron')}</button><button class="btn ghost small" data-act="caltoday">Hoy</button></div>
+  const day = (by[U.calSel] || []).slice().sort(byTime);
+  return `<div class="cal">${calSwitch()}
+    ${calNavHTML(MESES[m] + ' ' + y, 'Mes')}
     <div class="cgrid head">${DIAS.map(x => `<span>${x}</span>`).join('')}</div>
     <div class="cgrid">${g}</div></div>
     <div class="group">${dayLabel(U.calSel)} · ${day.length}</div>
     ${day.length ? day.map(taskRow).join('') : '<p class="hint" style="padding:4px 4px 10px">Sin tareas este día. Lo que escribas arriba sin fecha se agenda en este día.</p>'}
-    ${undated.length ? `<div class="group">Sin fecha · ${undated.length}</div>` + undated.map(taskRow).join('') : ''}`;
+    ${tail}`;
 }
 function setState(id, st) {
   const t = getTask(id); if (!t || stOf(t) === st) return;
@@ -701,7 +743,7 @@ function settingsSheet() {
     <button class="opt" data-act="method" data-v="lista" aria-pressed="${m === 'lista'}">${ic('list')}<span><b>Lista</b><small>Tareas ordenadas por fecha y prioridad, como en una lista de pendientes.</small></span></button>
     <button class="opt" data-act="method" data-v="cuadrantes" aria-pressed="${m === 'cuadrantes'}">${ic('grid')}<span><b>Cuadrantes</b><small>Matriz de Eisenhower: urgente e importante, con arrastre entre cuadrantes.</small></span></button>
     <button class="opt" data-act="method" data-v="tablero" aria-pressed="${m === 'tablero'}">${ic('kanban')}<span><b>Tablero</b><small>Columnas por estado: Por hacer, En curso y Hecho, con arrastre.</small></span></button>
-    <button class="opt" data-act="method" data-v="calendario" aria-pressed="${m === 'calendario'}">${ic('cal')}<span><b>Calendario</b><small>Vista mensual: tocá un día para ver y agendar sus tareas.</small></span></button>` + data);
+    <button class="opt" data-act="method" data-v="calendario" aria-pressed="${m === 'calendario'}">${ic('cal')}<span><b>Calendario</b><small>Vista de mes, semana o día: tocá un día para ver y agendar sus tareas por hora.</small></span></button>` + data);
 }
 
 /* ---------- Edición de notas ---------- */
@@ -836,7 +878,12 @@ document.addEventListener('click', e => {
     case 'back': U.pane = 'list'; $('#app').dataset.pane = 'list'; break;
     case 'theme': S.settings.theme = v; save(); applyTheme(); settingsSheet(); break;
     case 'stpick': setState(U.sel.tareas, v); break;
-    case 'calnav': { const d = new Date(U.cal.y, U.cal.m + (+v), 1); U.cal = { y: d.getFullYear(), m: d.getMonth() }; renderBody(); break; }
+    case 'calnav': {
+      if (U.calView === 'mes') { const d = new Date(U.cal.y, U.cal.m + (+v), 1); U.cal = { y: d.getFullYear(), m: d.getMonth() }; }
+      else { const d = addDays(parseISO(U.calSel), (+v) * (U.calView === 'semana' ? 7 : 1)); U.calSel = iso(d); U.cal = { y: d.getFullYear(), m: d.getMonth() }; }
+      renderBody(); break; }
+    case 'calview': U.calView = v; renderBody(); break;
+    case 'calopen': { U.calSel = a.dataset.d; U.calView = 'dia'; const d = parseISO(U.calSel); U.cal = { y: d.getFullYear(), m: d.getMonth() }; renderBody(); break; }
     case 'caltoday': { const d = today(); U.cal = { y: d.getFullYear(), m: d.getMonth() }; U.calSel = iso(d); renderBody(); break; }
     case 'calday': { U.calSel = a.dataset.d; const d = new Date(U.calSel + 'T00:00:00'); U.cal = { y: d.getFullYear(), m: d.getMonth() }; renderBody(); break; }
     case 'org': U.org = !U.org; refreshTree(); break;
