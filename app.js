@@ -94,8 +94,9 @@ function seed() {
     ],
     lists: [
       { id: 'in', name: 'Entrada', c: 'var(--ink3)' },
-      { id: 'l1', name: 'Mi primera lista', c: 'var(--cobalt)' }
+      { id: 'l1', name: 'Mi primera lista', g: 'g1', c: 'var(--cobalt)' }
     ],
+    lgroups: [{ id: 'g1', name: 'Personal', open: true }],
     tasks: [
       task({ id: 't1', title: 'Tocá esta tarea para ver su detalle', notes: 'Acá podés escribir notas de la tarea, ponerle fecha y prioridad, agregar subtareas y adjuntar imágenes o videos.', list: 'l1', due: d(0), prio: 1, subs: [{ id: 's1', t: 'Probá tildar esta subtarea', done: false }, { id: 's2', t: 'Agregá otra con el campo de abajo', done: false }] }),
       task({ id: 't2', title: 'Escribí una tarea nueva en la barra de arriba', notes: 'Entiende lenguaje natural. Probá: "Llamar al contador mañana a las 10h #Entrada p1". Con # elegís la lista, con p1 a p4 la prioridad, y con "todos los lunes" la repetís.', list: 'l1', due: d(5), prio: 2 }),
@@ -109,6 +110,7 @@ function seed() {
 }
 function load() { try { const r = localStorage.getItem(KEY); const s = r && JSON.parse(r); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
 let S = load() || seed();
+if (!S.lgroups) S.lgroups = [];
 function applyTheme() { const t = (S.settings && S.settings.theme) || 'auto'; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); }
 applyTheme();
 let saveT;
@@ -192,16 +194,19 @@ function tasksFor(sc) {
     case 'prox': r = T.filter(t => !t.done && t.due && diffDays(t.due) >= 1); break;
     case 'todas': r = T.filter(t => !t.done); break;
     case 'lista': r = T.filter(t => !t.done && t.list === sc.id); break;
+    case 'grupo': r = T.filter(t => !t.done && inGroup(t, sc.id)); break;
     case 'label': r = T.filter(t => !t.done && t.labels.includes(sc.id)); break;
     case 'hechas': r = T.filter(t => t.done); break;
     default: r = T.filter(t => !t.done);
   }
   return r.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.prio - b.prio || a.created - b.created);
 }
+const inGroup = (t, g) => { const l = getList(t.list); return !!l && l.g === g; };
+const getLg = id => S.lgroups.find(g => g.id === id);
 function scopeTitle(section, sc) {
   if (section === 'tareas') {
     return { dia: 'Mi día', prox: 'Próximo', todas: 'Todas las tareas', hechas: 'Completadas' }[sc.k] ||
-      (sc.k === 'lista' ? (getList(sc.id) || {}).name : sc.k === 'label' ? '#' + sc.id : 'Tareas');
+      (sc.k === 'lista' ? (getList(sc.id) || {}).name : sc.k === 'grupo' ? (getLg(sc.id) || {}).name || 'Carpeta' : sc.k === 'label' ? '#' + sc.id : 'Tareas');
   }
   if (sc.k === 'all') return 'Todas las notas';
   if (sc.k === 'folder') return (S.folders.find(f => f.id === sc.id) || {}).name || 'Carpeta';
@@ -329,12 +334,14 @@ function ctxFolder() {
   if (sc.k === 'nb') return (getNb(sc.id) || {}).folder || '';
   return '';
 }
+const lgroupOpts = sel => `<option value=""${sel === '' ? ' selected' : ''}>Sin carpeta</option>` + S.lgroups.map(g => `<option value="${g.id}"${sel === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('');
 const folderOpts = sel => `<option value=""${sel === '' ? ' selected' : ''}>Sin carpeta</option>` + S.folders.map(f => `<option value="${f.id}"${sel === f.id ? ' selected' : ''}>${esc(f.name)}</option>`).join('');
 function refreshTree() { if ($('#overlay .tree')) $('#overlay .tree').innerHTML = treeHTML(); renderRail(); if (U.renaming) focusRename(); }
 function orgBtns(kind, id, first, last) {
   return `<span class="org-mv"><button data-act="mv" data-k="${kind}" data-id="${id}" data-v="-1" aria-label="Subir"${first ? ' disabled' : ''}>${ic('up')}</button><button data-act="mv" data-k="${kind}" data-id="${id}" data-v="1" aria-label="Bajar"${last ? ' disabled' : ''}>${ic('chevron')}</button></span>`;
 }
-const KIND_NAME = { folder: 'carpeta', notebook: 'cuaderno', list: 'lista' };
+const KIND_NAME = { folder: 'carpeta', notebook: 'cuaderno', list: 'lista', lgroup: 'carpeta' };
+const arrOf = k => k === 'folder' ? S.folders : k === 'list' ? S.lists : k === 'lgroup' ? S.lgroups : S.notebooks;
 function orgRow(kind, it, icon, list, extra = '', sel = '') {
   const i = list.indexOf(it), locked = kind === 'list' && it.id === 'in';
   const prevLocked = kind === 'list' && list[i - 1] && list[i - 1].id === 'in';
@@ -347,7 +354,7 @@ function focusRename() { const i = $('[data-rename]'); if (i) { i.focus(); i.sel
 function commitRename(input, keep) {
   const r = U.renaming; if (!r || r.id !== input.dataset.id) return;
   U.renaming = null;
-  const arr = r.k === 'folder' ? S.folders : r.k === 'list' ? S.lists : S.notebooks;
+  const arr = arrOf(r.k);
   const it = arr.find(x => x.id === r.id), name = input.value.trim();
   if (keep && it && name && name !== it.name) { it.name = name; save(); }
   refreshTree(); renderMain(); renderDetail();
@@ -363,6 +370,13 @@ function deleteGroup(kind, id) {
     S.folders = S.folders.filter(x => x.id !== id);
     if (U.scope.notas.k === 'folder' && U.scope.notas.id === id) U.scope.notas = { k: 'all' };
     msg = `Carpeta «${f.name}» borrada.` + (nbs.length ? ` ${nbs.length === 1 ? 'Su cuaderno quedó' : 'Sus cuadernos quedaron'} sin carpeta.` : '');
+  } else if (kind === 'lgroup') {
+    const g = getLg(id); if (!g) return;
+    const ls = S.lists.filter(l => l.g === id);
+    ls.forEach(l => { l.g = null; });
+    S.lgroups = S.lgroups.filter(x => x.id !== id);
+    if (U.scope.tareas.k === 'grupo' && U.scope.tareas.id === id) U.scope.tareas = { k: 'todas' };
+    msg = `Carpeta «${g.name}» borrada.` + (ls.length ? ` ${ls.length === 1 ? 'Su lista quedó' : 'Sus listas quedaron'} sin carpeta.` : '');
   } else if (kind === 'notebook') {
     const b = getNb(id); if (!b) return;
     const gone = S.notes.filter(n => n.nb === id);
@@ -384,9 +398,9 @@ function deleteGroup(kind, id) {
   toast(msg, 'Deshacer', () => { S = JSON.parse(snap); Object.assign(U, JSON.parse(uSnap)); save(); refreshTree(); renderMain(); renderDetail(); }, 9000);
 }
 function moveItem(kind, id, dir) {
-  const arr = kind === 'folder' ? S.folders : kind === 'list' ? S.lists : S.notebooks;
+  const arr = arrOf(kind);
   const it = arr.find(x => x.id === id); if (!it) return;
-  const sib = arr.filter(x => kind !== 'notebook' || (x.folder || null) === (it.folder || null));
+  const sib = arr.filter(x => kind === 'notebook' ? (x.folder || null) === (it.folder || null) : kind === 'list' ? (x.g || null) === (it.g || null) : true);
   const o = sib[sib.indexOf(it) + dir]; if (!o || (kind === 'list' && o.id === 'in')) return;
   const a = arr.indexOf(it), b = arr.indexOf(o); arr[a] = o; arr[b] = it;
   save(); refreshTree();
@@ -409,9 +423,31 @@ function treeHTML() {
     h += srow('scope', { k: 'todas' }, 'Todas', ic('all'), cnt('todas'), cur('todas'));
     h += srow('scope', { k: 'hechas' }, 'Completadas', ic('check'), cnt('hechas'), cur('hechas'));
     h += `<h4>Listas<button class="orgtoggle" data-act="org">${U.org ? 'Listo' : 'Organizar'}</button></h4>`;
-    if (U.org) { S.lists.forEach(l => { h += orgRow('list', l, l.id === 'in' ? ic('inbox') : `<span class="dot" style="background:${l.c}"></span>`, S.lists); }); h += inlineAdd('list', 'Nombre de la lista', 'Lista'); return h; }
-    S.lists.forEach(l => { h += srow('scope', { k: 'lista', id: l.id }, l.name, l.id === 'in' ? ic('inbox') : `<span class="dot" style="background:${l.c}"></span>`, tasksFor({ k: 'lista', id: l.id }).length, cur('lista', l.id)); });
-    h += inlineAdd('list', 'Nombre de la lista', 'Lista');
+    const lic = l => l.id === 'in' ? ic('inbox') : `<span class="dot" style="background:${l.c}"></span>`;
+    const loose = S.lists.filter(l => !l.g || !getLg(l.g));
+    if (U.org) {
+      const gSel = l => l.id === 'in' ? '' : `<select class="orgsel" data-lgmove="${l.id}" aria-label="Carpeta de ${esc(l.name)}">${lgroupOpts(l.g || '')}</select>`;
+      const inbox = loose.filter(l => l.id === 'in'), rest = loose.filter(l => l.id !== 'in');
+      inbox.forEach(l => { h += orgRow('list', l, lic(l), loose); });
+      S.lgroups.forEach(g => {
+        h += orgRow('lgroup', g, ic('folder'), S.lgroups);
+        const ls = S.lists.filter(l => l.g === g.id);
+        ls.forEach(l => { h += orgRow('list', l, lic(l), ls, 'nested', gSel(l)); });
+      });
+      if (rest.length && S.lgroups.length) h += '<h4>Sin carpeta</h4>';
+      rest.forEach(l => { h += orgRow('list', l, lic(l), loose, '', gSel(l)); });
+      h += inlineAdd('list', 'Nombre de la lista', 'Lista'); h += inlineAdd('lgroup', 'Nombre de la carpeta', 'Carpeta');
+      return h;
+    }
+    const lrow = (l, extra) => srow('scope', { k: 'lista', id: l.id }, l.name, lic(l), tasksFor({ k: 'lista', id: l.id }).length, cur('lista', l.id), extra);
+    loose.filter(l => l.id === 'in').forEach(l => { h += lrow(l); });
+    S.lgroups.forEach(g => {
+      const ls = S.lists.filter(l => l.g === g.id);
+      h += srow('lgroup', { id: g.id }, g.name, ic('folder'), tasksFor({ k: 'grupo', id: g.id }).length, cur('grupo', g.id), 'grp' + (g.open ? ' open' : ''));
+      if (g.open) ls.forEach(l => { h += lrow(l, 'nested'); });
+    });
+    loose.filter(l => l.id !== 'in').forEach(l => { h += lrow(l); });
+    h += inlineAdd('list', 'Nombre de la lista', 'Lista'); h += inlineAdd('lgroup', 'Nombre de la carpeta', 'Carpeta');
     const labels = [...new Set(S.tasks.flatMap(t => t.labels))];
     if (labels.length) { h += '<h4>Etiquetas</h4>'; labels.forEach(l => { h += srow('scope', { k: 'label', id: l }, l, ic('tag'), tasksFor({ k: 'label', id: l }).length, cur('label', l)); }); }
     return h;
@@ -524,7 +560,7 @@ const dayLabel = k => { const d = new Date(k + 'T00:00:00'); return `${DIAS[(d.g
 function kanbanHTML(sc, tasks) {
   const by = { todo: [], doing: [], done: [] }; tasks.forEach(t => by[stOf(t)].push(t));
   const wk = Date.now() - 7 * 864e5;
-  S.tasks.filter(t => t.done && (!t.doneAt || t.doneAt > wk) && (sc.k === 'lista' ? t.list === sc.id : sc.k === 'label' ? t.labels.includes(sc.id) : true))
+  S.tasks.filter(t => t.done && (!t.doneAt || t.doneAt > wk) && (sc.k === 'lista' ? t.list === sc.id : sc.k === 'grupo' ? inGroup(t, sc.id) : sc.k === 'label' ? t.labels.includes(sc.id) : true))
     .sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 15).forEach(t => by.done.push(t));
   const col = k => `<section class="kcol" data-k="${k}" data-dk-target="st" data-dv="${k}" aria-label="${ST[k]}"><header><b>${ST[k]}</b><span>${by[k].length}</span></header>${by[k].map(qCard).join('') || '<div class="qempty">Arrastrá tareas acá</div>'}</section>`;
   return `<div class="kanban">${col('todo')}${col('doing')}${col('done')}</div>
@@ -634,8 +670,8 @@ function renderBody() {
         let last = '';
         tasks.forEach(t => { if (t.due !== last) { last = t.due; h += `<div class="group">${fmtDate(t.due)}</div>`; } h += taskRow(t); });
       } else h = tasks.map(taskRow).join('');
-      const done = S.tasks.filter(t => t.done && (sc.k === 'todas' || (sc.k === 'lista' && t.list === sc.id)));
-      if (done.length && (sc.k === 'todas' || sc.k === 'lista')) h += `<div class="collapse">Completadas · ${done.length}</div>` + done.slice(0, 5).map(taskRow).join('');
+      const done = S.tasks.filter(t => t.done && (sc.k === 'todas' || (sc.k === 'lista' && t.list === sc.id) || (sc.k === 'grupo' && inGroup(t, sc.id))));
+      if (done.length && ['todas', 'lista', 'grupo'].includes(sc.k)) h += `<div class="collapse">Completadas · ${done.length}</div>` + done.slice(0, 5).map(taskRow).join('');
       body.innerHTML = h;
     }
   } else {
@@ -672,6 +708,11 @@ function emptyDetail(msg, sub) {
   return `<div class="dtop"><button class="iconbtn back" data-act="back" aria-label="Volver">${ic('back')}</button></div>
   <div class="dempty"><div><div class="mark"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1d4ed8"/><circle cx="256" cy="256" r="158" fill="none" stroke="#fff" stroke-width="20"/><path d="M256 98v316M98 256h316" stroke="#fff" stroke-width="20"/><circle cx="340" cy="172" r="44" fill="#ff7a59"/></svg></div><b>${msg}</b>${sub}</div></div>`;
 }
+function listOpts(sel) {
+  const o = l => `<option value="${l.id}" ${l.id === sel ? 'selected' : ''}>${esc(l.name)}</option>`;
+  const loose = S.lists.filter(l => !l.g || !getLg(l.g));
+  return loose.map(o).join('') + S.lgroups.map(g => { const ls = S.lists.filter(l => l.g === g.id); return ls.length ? `<optgroup label="${esc(g.name)}">${ls.map(o).join('')}</optgroup>` : ''; }).join('');
+}
 function renderDetail() {
   const el = $('#detail');
   $('#app').dataset.pane = U.pane;
@@ -706,7 +747,7 @@ function renderDetail() {
   el.innerHTML = `
     <div class="dtop"><button class="iconbtn back" data-act="back" aria-label="Volver a la lista">${ic('back')}</button>
       <button class="tick p${t.prio} ${t.done ? 'done' : ''}" style="margin:0" data-act="toggle" data-id="${t.id}" aria-label="${t.done ? 'Marcar como pendiente' : 'Completar tarea'}">${ic('check')}</button>
-      <select id="t-list" aria-label="Lista">${S.lists.map(l => `<option value="${l.id}" ${l.id === t.list ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
+      <select id="t-list" aria-label="Lista">${listOpts(t.list)}</select>
       <span class="sp"></span><button class="iconbtn" data-act="deltask" aria-label="Eliminar tarea">${ic('trash')}</button><button class="iconbtn closedt" data-act="closedetail" aria-label="Cerrar tarea" title="Cerrar (Esc)">${ic('x')}</button></div>
     <div class="dwrap">
       <input class="dtitle" id="t-title" value="${esc(t.title)}" placeholder="Título de la tarea" aria-label="Título">
@@ -901,13 +942,16 @@ function commitInline(kind, value) {
     else if (kind === 'notebook') {
       const folder = (chosen != null ? chosen : ctxFolder()) || null;
       S.notebooks.push({ id: uid(), folder, name });
-    } else if (kind === 'list') S.lists.push({ id: uid(), name, c: ['var(--q1)', 'var(--q2)', 'var(--q3)', 'var(--cobalt)'][S.lists.length % 4] });
+    } else if (kind === 'list') {
+      const sc = U.scope.tareas, g = sc.k === 'grupo' ? sc.id : sc.k === 'lista' ? ((getList(sc.id) || {}).g || null) : null;
+      S.lists.push({ id: uid(), name, g, c: ['var(--q1)', 'var(--q2)', 'var(--q3)', 'var(--cobalt)'][S.lists.length % 4] });
+    } else if (kind === 'lgroup') S.lgroups.push({ id: uid(), name, open: true });
     save();
   }
   renderRail();
 }
 function emptyData() {
-  return { v: 1, settings: S.settings, folders: [], notebooks: [{ id: uid(), folder: null, name: 'Mis notas' }], notes: [], lists: [{ id: 'in', name: 'Entrada', c: 'var(--ink3)' }], tasks: [] };
+  return { v: 1, settings: S.settings, folders: [], notebooks: [{ id: uid(), folder: null, name: 'Mis notas' }], notes: [], lists: [{ id: 'in', name: 'Entrada', c: 'var(--ink3)' }], lgroups: [], tasks: [] };
 }
 function wipeAll() {
   const snap = JSON.stringify(S), atts = S.tasks.flatMap(t => (t.att || []).map(a => a.id));
@@ -937,6 +981,7 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'section': go(v); break;
     case 'scope': go(null, a.dataset.k === 'all' || ['dia', 'prox', 'todas', 'hechas'].includes(a.dataset.k) ? { k: a.dataset.k } : { k: a.dataset.k, id: a.dataset.id }); break;
+    case 'lgroup': { const g = getLg(id); if (g) { g.open = !g.open || U.scope.tareas.id !== id; save(); } go(null, { k: 'grupo', id }); break; }
     case 'folder': { const f = S.folders.find(x => x.id === id); if (f) { f.open = !f.open || U.scope.notas.id !== id; save(); } go(null, { k: 'folder', id }); break; }
     case 'scopesheet': sheet(U.section === 'tareas' ? 'Listas y vistas' : 'Cuadernos y carpetas', `<nav class="tree" style="padding:0">${treeHTML()}</nav>`); focusInline(); break;
     case 'settings': U.wipeAsk = false; settingsSheet(); break;
@@ -1008,6 +1053,7 @@ document.addEventListener('change', e => {
   if (t.matches && t.matches('#n-body input[type=checkbox]')) { t.toggleAttribute('checked', t.checked); t.parentElement.classList.toggle('on', t.checked); saveNote(); return; }
   if (t.id === 'n-nb') { const n = getNote(U.sel.notas); n.nb = t.value; n.updated = Date.now(); save(); renderBody(); renderRail(); return; }
   if (t.dataset && t.dataset.nbfolder !== undefined) { U.nbFolder = t.value; const i = t.closest('.inline-add').querySelector('input'); if (i) i.focus(); return; }
+  if (t.dataset && t.dataset.lgmove) { const l = getList(t.dataset.lgmove); if (l) { l.g = t.value || null; save(); refreshTree(); renderMain(); toast('Lista movida.'); } return; }
   if (t.dataset && t.dataset.nbmove) { const b = S.notebooks.find(x => x.id === t.dataset.nbmove); if (b) { b.folder = t.value || null; save(); refreshTree(); renderBody(); toast('Cuaderno movido.'); } return; }
   if (t.id === 'file-import') { const f = t.files[0]; if (f) importData(f); return; }
   if (t.id === 'file-img') { const f = t.files[0]; if (f) addNoteImage(f); return; }
@@ -1068,7 +1114,7 @@ async function importData(file) {
     const j = JSON.parse(await file.text());
     if (j.app !== 'cuadra' || !j.data || j.data.v !== 1 || !Array.isArray(j.data.tasks) || !Array.isArray(j.data.notes)) throw new Error('formato');
     for (const [id, url] of Object.entries(j.atts || {})) { await DB.put(id, await (await fetch(url)).blob()); }
-    S = j.data; S.settings = S.settings || { method: 'cuadrantes' }; save(); applyTheme(); U.sel = { tareas: null, notas: null }; U.pane = isMobile() ? 'home' : 'list'; closeSheet(); render();
+    S = j.data; S.settings = S.settings || { method: 'cuadrantes' }; if (!S.lgroups) S.lgroups = []; save(); applyTheme(); U.sel = { tareas: null, notas: null }; U.pane = isMobile() ? 'home' : 'list'; closeSheet(); render();
     toast('Copia restaurada.');
   } catch (e) { toast('Ese archivo no es una copia de Cuadra.'); }
 }
