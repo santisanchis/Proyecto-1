@@ -582,8 +582,9 @@ function renderBody() {
       if (!tasks.length) h = '<div class="empty"><b>Todo al día</b>Escribí una tarea arriba para empezar.</div>';
       else if (sc.k === 'dia') {
         const late = tasks.filter(t => diffDays(t.due) < 0), now = tasks.filter(t => diffDays(t.due) === 0);
-        if (late.length) h += `<div class="group red">Atrasadas · ${late.length}</div>` + late.map(taskRow).join('');
-        if (now.length) h += `<div class="group">Hoy · ${now.length}</div>` + now.map(taskRow).join('');
+        const lateH = late.length ? `<div class="group red">Atrasadas · ${late.length}</div>` + late.map(taskRow).join('') : '';
+        const nowH = now.length ? `<div class="group">Hoy · ${now.length}</div>` + now.slice().sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99')).map(taskRow).join('') : '';
+        h += S.settings.lateFirst ? lateH + nowH : nowH + lateH;
       } else if (sc.k === 'prox') {
         let last = '';
         tasks.forEach(t => { if (t.due !== last) { last = t.due; h += `<div class="group">${fmtDate(t.due)}</div>`; } h += taskRow(t); });
@@ -743,7 +744,13 @@ function settingsSheet() {
     <button class="opt" data-act="method" data-v="lista" aria-pressed="${m === 'lista'}">${ic('list')}<span><b>Lista</b><small>Tareas ordenadas por fecha y prioridad, como en una lista de pendientes.</small></span></button>
     <button class="opt" data-act="method" data-v="cuadrantes" aria-pressed="${m === 'cuadrantes'}">${ic('grid')}<span><b>Cuadrantes</b><small>Matriz de Eisenhower: urgente e importante, con arrastre entre cuadrantes.</small></span></button>
     <button class="opt" data-act="method" data-v="tablero" aria-pressed="${m === 'tablero'}">${ic('kanban')}<span><b>Tablero</b><small>Columnas por estado: Por hacer, En curso y Hecho, con arrastre.</small></span></button>
-    <button class="opt" data-act="method" data-v="calendario" aria-pressed="${m === 'calendario'}">${ic('cal')}<span><b>Calendario</b><small>Vista de mes, semana o día: tocá un día para ver y agendar sus tareas por hora.</small></span></button>` + data);
+    <button class="opt" data-act="method" data-v="calendario" aria-pressed="${m === 'calendario'}">${ic('cal')}<span><b>Calendario</b><small>Vista de mes, semana o día: tocá un día para ver y agendar sus tareas por hora.</small></span></button>
+    <h3 style="font-size:14px;margin:18px 0 8px">En «Mi día», las atrasadas van</h3>
+    <div class="themes" style="grid-template-columns:repeat(2,1fr)">
+      <button class="opt" data-act="latepos" data-v="" aria-pressed="${!S.settings.lateFirst}"><b>Abajo</b></button>
+      <button class="opt" data-act="latepos" data-v="1" aria-pressed="${!!S.settings.lateFirst}"><b>Arriba</b></button>
+    </div>
+    <p class="hint" style="padding:0 0 4px">Las de hoy primero y las atrasadas después, o al revés.</p>` + data);
 }
 
 /* ---------- Edición de notas ---------- */
@@ -871,6 +878,7 @@ document.addEventListener('click', e => {
     case 'scopesheet': sheet(U.section === 'tareas' ? 'Listas y vistas' : 'Cuadernos y carpetas', `<nav class="tree" style="padding:0">${treeHTML()}</nav>`); focusInline(); break;
     case 'settings': settingsSheet(); break;
     case 'closesheet': closeSheet(); break;
+    case 'latepos': S.settings.lateFirst = !!v; save(); settingsSheet(); renderBody(); break;
     case 'notesort': S.settings.noteSort = v; save(); closeSheet(); render(); break;
     case 'method': S.settings.method = v; save(); closeSheet(); renderMain(); break;
     case 'home': U.pane = 'home'; $('#app').dataset.pane = 'home'; window.scrollTo(0, 0); break;
