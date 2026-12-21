@@ -40,7 +40,9 @@ const IC = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
   all: '<path d="M4 6h16M4 12h16M4 18h10"/>',
-  vid: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>'
+  vid: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',
+  share: '<path d="M12 15V3M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
 
@@ -286,9 +288,9 @@ function nextDue(t) {
 function toggleTask(id) {
   const t = getTask(id); if (!t) return;
   if (!t.done && t.rep) {
-    t.due = nextDue(t); t.subs.forEach(s => s.done = false);
+    t.due = nextDue(t); t.subs.forEach(s => s.done = false); doneFx();
     toast(`Se repite: próxima vez ${fmtDate(t.due).toLowerCase()}.`);
-  } else { t.done = !t.done; t.doneAt = t.done ? Date.now() : null; }
+  } else { t.done = !t.done; t.doneAt = t.done ? Date.now() : null; if (t.done) doneFx(); }
   save(); renderRail(); renderBody(); if (U.sel.tareas === id) renderDetail();
 }
 function removeTask(id) {
@@ -631,7 +633,7 @@ function calHTML(tasks) {
 }
 function setState(id, st) {
   const t = getTask(id); if (!t || stOf(t) === st) return;
-  if (st === 'done') { t.st = null; if (t.rep) { toggleTask(id); return; } t.done = true; t.doneAt = Date.now(); }
+  if (st === 'done') { t.st = null; if (t.rep) { toggleTask(id); return; } t.done = true; t.doneAt = Date.now(); doneFx(); }
   else { t.done = false; t.doneAt = null; t.st = st === 'doing' ? 'doing' : null; }
   save(); renderRail(); renderBody(); if (U.sel.tareas === id) renderDetail();
 }
@@ -722,7 +724,7 @@ function renderDetail() {
     el.innerHTML = `
       <div class="dtop"><button class="iconbtn back" data-act="back" aria-label="Volver a la lista">${ic('back')}</button>
         <select id="n-nb" aria-label="Cuaderno">${S.notebooks.map(b => `<option value="${b.id}" ${b.id === n.nb ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
-        <span class="sp"></span><button class="iconbtn" data-act="delnote" aria-label="Eliminar nota">${ic('trash')}</button><button class="iconbtn closedt" data-act="closedetail" aria-label="Cerrar nota" title="Cerrar (Esc)">${ic('x')}</button></div>
+        <span class="sp"></span><button class="iconbtn" data-act="sharenote" aria-label="Compartir nota" title="Compartir">${ic('share')}</button><button class="iconbtn" data-act="delnote" aria-label="Eliminar nota">${ic('trash')}</button><button class="iconbtn closedt" data-act="closedetail" aria-label="Cerrar nota" title="Cerrar (Esc)">${ic('x')}</button></div>
       <div class="dwrap">
         <input class="dtitle" id="n-title" value="${esc(n.title)}" placeholder="Título de la nota" aria-label="Título">
         <div class="dmeta" id="n-meta">Editada ${fmtStamp(n.updated).toLowerCase()}</div>
@@ -794,6 +796,94 @@ function toast(msg, label, fn, ms, onExpire) {
   toast.expire = onExpire || null;
   clearTimeout(toast.t); toast.t = setTimeout(() => { r.innerHTML = ''; if (toast.expire) { const x = toast.expire; toast.expire = null; x(); } }, ms || 5500);
 }
+/* ---------- Sonido al completar ---------- */
+let actx;
+function doneFx() {
+  if (S.settings.sound === false) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (navigator.audioSession) navigator.audioSession.type = 'ambient'; // iPhone: no corta la música y respeta el modo silencio
+      actx = actx || new AC(); if (actx.state === 'suspended') actx.resume();
+      const t0 = actx.currentTime + 0.01;
+      [[880, 0], [1318.5, 0.075]].forEach(([f, d]) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + d);
+        g.gain.exponentialRampToValueAtTime(0.16, t0 + d + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.34);
+        o.connect(g); g.connect(actx.destination); o.start(t0 + d); o.stop(t0 + d + 0.36);
+      });
+    }
+  } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+}
+
+/* ---------- Compartir nota ---------- */
+function htmlToText(html) {
+  const root = document.createElement('div'); root.innerHTML = html || '';
+  let out = '';
+  const nl = () => { if (out && !out.endsWith('\n')) out += '\n'; };
+  const walk = el => {
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) { out += c.textContent.replace(/\u200b/g, ''); continue; }
+      if (c.nodeType !== 1) continue;
+      const tag = c.tagName;
+      if (tag === 'BR') { out += '\n'; continue; }
+      if (tag === 'IMG' || tag === 'INPUT') continue;
+      const block = /^(DIV|P|H\d|LI|UL|OL|BLOCKQUOTE)$/.test(tag);
+      if (block) nl();
+      if (tag === 'H3' && out) out += '\n';
+      if (c.classList.contains('cl')) { const i = c.querySelector('input'); out += (c.classList.contains('on') || (i && i.hasAttribute('checked')) ? '☑ ' : '☐ '); }
+      else if (tag === 'LI') out += '• ';
+      walk(c);
+      if (block) nl();
+    }
+  };
+  walk(root);
+  return out.split('\n').map(l => l.replace(/\s+$/, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function noteForShare() {
+  const n = getNote(U.sel.notas); if (!n) return null;
+  const ed = $('#n-body'), ti = $('#n-title');
+  const html = ed ? ed.innerHTML : n.html, title = ((ti ? ti.value : n.title) || '').trim() || 'Nota sin título';
+  const body = htmlToText(html);
+  return { title, html, text: body ? title + '\n\n' + body : title, file: (title.replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Nota') + '.txt' };
+}
+function canShareFiles() {
+  try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'nota.txt', { type: 'text/plain' })] })); } catch (e) { return false; }
+}
+function shareSheet() {
+  const d = noteForShare(); if (!d) return;
+  const files = canShareFiles(), img = /<img/i.test(d.html);
+  sheet('Compartir nota', `
+    ${navigator.share ? `<button class="opt" data-act="share" data-v="text">${ic('share')}<span><b>Enviar</b><small>Abre el menú de tu dispositivo: WhatsApp, mail, Drive y más.</small></span></button>` : ''}
+    <button class="opt" data-act="share" data-v="file">${ic('note')}<span><b>${files ? 'Enviar como archivo' : 'Descargar como archivo'}</b><small>${files ? 'Un archivo de texto (.txt) para guardar en Drive o mandar a quien quieras.' : 'Baja un archivo de texto (.txt) que podés subir a Drive o adjuntar en un mail.'}</small></span></button>
+    <button class="opt" data-act="share" data-v="copy">${ic('copy')}<span><b>Copiar texto</b><small>Para pegarlo donde quieras.</small></span></button>
+    ${img ? '<p class="hint" style="padding:2px 0 0">Se comparte el texto de la nota. Las imágenes no se incluyen.</p>' : ''}`);
+}
+async function shareNote(kind) {
+  const d = noteForShare(); if (!d) return;
+  try {
+    if (kind === 'text') { await navigator.share({ title: d.title, text: d.text }); closeSheet(); return; }
+    if (kind === 'file') {
+      const f = new File([d.text], d.file, { type: 'text/plain' });
+      if (canShareFiles()) { await navigator.share({ files: [f], title: d.title }); closeSheet(); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = d.file.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // sin tildes: algunos navegadores ignoran nombres con acentos
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      closeSheet(); toast('Nota descargada.'); return;
+    }
+    if (kind === 'copy') {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(d.text);
+      else { const ta = document.createElement('textarea'); ta.value = d.text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+      closeSheet(); toast('Texto copiado.');
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast(kind === 'copy' ? 'No se pudo copiar el texto.' : 'No se pudo compartir. Probá con «Copiar texto».');
+  }
+}
+
 function sheet(title, inner) {
   $('#overlay').innerHTML = `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <h2>${esc(title)}<button class="iconbtn" data-act="closesheet" aria-label="Cerrar">${ic('x')}</button></h2>${inner}</div></div>`;
@@ -844,7 +934,13 @@ function settingsSheet() {
       <button class="opt" data-act="latepos" data-v="" aria-pressed="${!S.settings.lateFirst}"><b>Abajo</b></button>
       <button class="opt" data-act="latepos" data-v="1" aria-pressed="${!!S.settings.lateFirst}"><b>Arriba</b></button>
     </div>
-    <p class="hint" style="padding:0 0 4px">Las de hoy primero y las atrasadas después, o al revés.</p>` + data);
+    <p class="hint" style="padding:0 0 4px">Las de hoy primero y las atrasadas después, o al revés.</p>
+    <h3 style="font-size:14px;margin:18px 0 8px">Sonido al completar una tarea</h3>
+    <div class="themes" style="grid-template-columns:repeat(2,1fr)">
+      <button class="opt" data-act="sound" data-v="1" aria-pressed="${S.settings.sound !== false}"><b>Con sonido</b></button>
+      <button class="opt" data-act="sound" data-v="" aria-pressed="${S.settings.sound === false}"><b>Sin sonido</b></button>
+    </div>
+    <p class="hint" style="padding:0 0 4px">Un «plin» corto al tildar una tarea o subtarea. En el celu también vibra.</p>` + data);
 }
 
 /* ---------- Edición de notas ---------- */
@@ -986,6 +1082,9 @@ document.addEventListener('click', e => {
     case 'scopesheet': sheet(U.section === 'tareas' ? 'Listas y vistas' : 'Cuadernos y carpetas', `<nav class="tree" style="padding:0">${treeHTML()}</nav>`); focusInline(); break;
     case 'settings': U.wipeAsk = false; settingsSheet(); break;
     case 'closesheet': closeSheet(); break;
+    case 'sound': S.settings.sound = !!v; save(); settingsSheet(); doneFx(); break;
+    case 'sharenote': saveNote(); shareSheet(); break;
+    case 'share': shareNote(v); break;
     case 'latepos': S.settings.lateFirst = !!v; save(); settingsSheet(); renderBody(); break;
     case 'notesort': S.settings.noteSort = v; save(); closeSheet(); render(); break;
     case 'method': S.settings.method = v; save(); closeSheet(); renderMain(); break;
@@ -1025,7 +1124,7 @@ document.addEventListener('click', e => {
     case 'quickadd': { const i = $('#quick'); if (i && addTask(i.value)) { i.value = ''; U.quick = ''; updateChips(); i.focus(); } break; }
     case 'prio': { const t = getTask(U.sel.tareas); t.prio = +v; save(); renderBody(); renderDetail(); break; }
     case 'qpick': { const t = getTask(U.sel.tareas); const q = +v; t.q = q === 0 ? null : (q === autoQ(t) ? null : q); if (q !== 0 && q === autoQ(t)) t.q = null; save(); renderBody(); renderDetail(); break; }
-    case 'subtoggle': { const t = getTask(U.sel.tareas), s = t.subs.find(x => x.id === id); s.done = !s.done; save(); renderBody(); renderDetail(); break; }
+    case 'subtoggle': { const t = getTask(U.sel.tareas), s = t.subs.find(x => x.id === id); s.done = !s.done; if (s.done) doneFx(); save(); renderBody(); renderDetail(); break; }
     case 'subdel': { const t = getTask(U.sel.tareas); t.subs = t.subs.filter(x => x.id !== id); save(); renderBody(); renderDetail(); break; }
     case 'addatt': $('#file-att').value = ''; $('#file-att').click(); break;
     case 'rmatt': { const t = getTask(U.sel.tareas); t.att = t.att.filter(x => x.id !== id); DB.del(id); save(); renderBody(); renderDetail(); break; }
